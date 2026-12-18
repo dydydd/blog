@@ -14,7 +14,27 @@ image: ../../assets/images/posts/home-network/topology.png
 
 ## 一、家庭网络拓扑图
 
-![家庭网络拓扑图：光猫接入 RouterOS，Debian 和主路由同处局域网，终端通过交换机或无线 AP 接入](../../assets/images/posts/home-network/lan.png)
+```mermaid
+flowchart TD
+    NET((互联网)) --- ONT[光猫]
+    subgraph PVE["PVE 虚拟化主机"]
+        ROS["RouterOS CHR<br/>网关 · DHCP · 防火墙"]
+        LAN["局域网桥"]
+        DAE["Debian + dae<br/>透明代理 · DNS 分流"]
+        ROS --- LAN
+        LAN ---|单网卡| DAE
+    end
+    ONT ---|一条宽带 · PPPoE 三拨| ROS
+    LAN --- SW[交换机]
+    SW --- PC[有线电脑]
+    SW --- NAS[NAS]
+    SW --- AP[无线 AP]
+    AP --- WIFI[手机 · 平板 · 电视]
+    style ROS fill:#d9f4ef,stroke:#148674,color:#123c36
+    style DAE fill:#fff0cd,stroke:#b77e19,color:#573600
+```
+
+[查看网络拓扑图高清版](/images/home-network/lan.png)
 
 图中按设备角色展示连接关系，省略了管理地址和具体端口。沿着图里的连线可以看到，**Debian 只用一张网卡接入局域网**。即使关掉这台虚拟机，终端到 RouterOS 的物理路径也还在。主路由怎样在故障时恢复直连，见第五节。
 
@@ -33,7 +53,18 @@ PVE 上跑两台虚拟机。RouterOS CHR 负责 PPPoE 三拨、DHCP、防火墙�
 
 ## 二、先分流，再做三拨负载均衡
 
-![家庭终端先到 RouterOS，国内流量走 PCC，其余公网流量交给 dae](../../assets/images/posts/home-network/topology.png)
+```mermaid
+flowchart TD
+    A[家庭终端访问公网] --> B{RouterOS 判断目的 IP}
+    B -->|国内| C[PCC 三拨直连]
+    B -->|其他| D{dae 识别应用}
+    D -->|AI| E[日本 · 仅 IPv4]
+    D -->|日常| F[香港优先 · 日本备用]
+    E --> G[代理连接经主路由出网]
+    F --> G
+    style B fill:#d9f4ef,stroke:#148674,color:#123c36
+    style D fill:#fff0cd,stroke:#b77e19,color:#573600
+```
 
 我家是一条宽带建立三个 PPPoE 会话。RouterOS 用 PCC 按源地址、目的地址和端口把连接分配到不同出口。多台设备同时下载时可以分摊负载，单条连接仍然只走其中一条线。
 
